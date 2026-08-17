@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}MoodWave — Music that matches where you are{% endblock %}
+{% block nav_home %}is-active{% endblock %}
+{% block main_class %}main--landing{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <p class="eyebrow">Spotify-powered · invite-only beta</p>
+  <h1 class="hero-title">
+    Your surroundings,<br>
+    <span class="accent-hologram">remixed into sound.</span>
+  </h1>
+  <p class="hero-sub">
+    MoodWave reads the room — gym, commute, home, out — and builds a 20-track
+    mix from your own taste. Then you step behind the deck and remix it live.
+  </p>
+  <div class="hero-actions">
+    {% if session.get('user') %}
+      <a href="{{ url_for('mood') }}" class="btn btn-primary btn-lg">Continue to check-in</a>
+    {% else %}
+      <a href="{{ url_for('login') }}" class="btn btn-primary btn-lg">Connect with Spotify</a>
+    {% endif %}
+    <a href="#how-it-works" class="btn btn-ghost btn-lg">How it works</a>
+  </div>
+  <div class="hero-eq" aria-hidden="true">
+    <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+  </div>
+</section>
+
+<section class="how-it-works" id="how-it-works">
+  <h2 class="section-title">How it works</h2>
+  <ol class="steps-list">
+    <li class="step-card">
+      <span class="step-index">01</span>
+      <h3>Connect your Spotify</h3>
+      <p>Sign in with your own account. We only read your top tracks and write the playlists we build for you.</p>
+    </li>
+    <li class="step-card">
+      <span class="step-index">02</span>
+      <h3>Set your sound, once</h3>
+      <p>Pick your top 3 genres, or let us pull them straight from your most-replayed songs.</p>
+    </li>
+    <li class="step-card">
+      <span class="step-index">03</span>
+      <h3>Check in each time you open MoodWave</h3>
+      <p>Tap a vibe — home, work, gym, commute, spa, out — or let your camera read the room. Nothing is saved.</p>
+    </li>
+    <li class="step-card">
+      <span class="step-index">04</span>
+      <h3>Get a 20-track mix</h3>
+      <p>Built from your context and your taste, ranked against the artists and genres you already love.</p>
+    </li>
+    <li class="step-card">
+      <span class="step-index">05</span>
+      <h3>Step behind the deck</h3>
+      <p>Crossfade between tracks, thumbs up or down to retrain the mix, and remix on demand — live.</p>
+    </li>
+  </ol>
+</section>
+
+<section class="callout-strip">
+  <div class="callout-card">
+    <h3>One check-in, one hour</h3>
+    <p>Your vibe stays active for an hour of use. Close the tab, come back later, and we'll ask again — because context changes.</p>
+  </div>
+  <div class="callout-card">
+    <h3>Two ways to save</h3>
+    <p>Renew straight into your existing playlist, or spin off a new one. Either way, it lives in your Spotify account.</p>
+  </div>
+</section>
+{% endblock %}

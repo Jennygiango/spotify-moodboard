@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+{% block title %}Check In · MoodWave{% endblock %}
+{% block nav_mood %}is-active{% endblock %}
+
+{% block content %}
+<section class="mood-checkin">
+    <h1 class="section-title">Where Are You Right Now?</h1>
+    <p style="text-align: center; color: var(--text-secondary); margin-bottom: 2rem;">
+        Tell us your vibe — or show us — and we'll build the perfect playlist
+    </p>
+
+    <!-- Quick Mood Selection -->
+    <div class="mood-grid" style="margin-bottom: 3rem;">
+        <div class="mood-card" onclick="selectMood('home')">
+            <div class="mood-emoji">🏠</div>
+            <h3>Home</h3>
+            <p>Relaxed & Chill</p>
+        </div>
+        
+        <div class="mood-card" onclick="selectMood('work')">
+            <div class="mood-emoji">💼</div>
+            <h3>Work</h3>
+            <p>Focus & Productivity</p>
+        </div>
+        
+        <div class="mood-card" onclick="selectMood('gym')">
+            <div class="mood-emoji">💪</div>
+            <h3>Gym</h3>
+            <p>Energetic & Intense</p>
+        </div>
+        
+        <div class="mood-card" onclick="selectMood('commute')">
+            <div class="mood-emoji">🚗</div>
+            <h3>Commute</h3>
+            <p>Road Trip Vibes</p>
+        </div>
+        
+        <div class="mood-card" onclick="selectMood('spa')">
+            <div class="mood-emoji">🧘</div>
+            <h3>Spa</h3>
+            <p>Calm & Meditation</p>
+        </div>
+        
+        <div class="mood-card" onclick="selectMood('out')">
+            <div class="mood-emoji">🎉</div>
+            <h3>Out</h3>
+            <p>Party & Social</p>
+        </div>
+    </div>
+
+    <!-- Image-Based Location Detection -->
+    <div class="location-detector">
+        <h3>🎥 Let Your Camera Read the Room</h3>
+        <p style="color: var(--text-secondary); margin-bottom: 1.5rem;">
+            Upload a photo of where you are. We'll analyze it and recommend songs that match your surroundings. 
+            <strong>Your photo is deleted immediately</strong> — we never store it.
+        </p>
+
+        <div class="upload-area" id="uploadArea">
+            <div class="upload-icon">📸</div>
+            <h4 style="color: var(--text-primary); margin-bottom: 0.5rem;">Drop or click to upload</h4>
+            <p style="color: var(--text-secondary); font-size: 0.9rem;">
+                JPG, PNG, WebP · Max 5MB
+            </p>
+            <input type="file" id="imageInput" accept="image/*" style="display: none;" />
+        </div>
+
+        <div id="imagePreviewContainer" style="display: none; margin-top: 1.5rem; text-align: center;">
+            <img id="imagePreview" alt="Preview" />
+            <p id="detectionStatus" style="color: var(--accent-green); margin-top: 1rem; font-weight: 600;">
+                Analyzing your surroundings...
+            </p>
+        </div>
+
+        <div id="detectionResult" style="display: none;"></div>
+    </div>
+
+    <!-- Loading State -->
+    <div id="loadingState" style="display: none; text-align: center; padding: 2rem;">
+        <div class="loading"></div>
+        <p style="color: var(--text-secondary); margin-top: 1rem;">
+            <span id="loadingText">Generating your playlist...</span>
+        </p>
+    </div>
+
+    <!-- Error State -->
+    <div id="errorState" style="display: none; background: rgba(239, 68, 68, 0.1); border: 1px solid #ef4444; border-radius: 0.5rem; padding: 1rem; color: #fca5a5; margin-top: 2rem;">
+        <p id="errorText"></p>
+    </div>
+</section>
+
+<script src="{{ url_for('static', filename='js/location.js') }}"></script>
+
+<script>
+const SELECTED_MOOD = localStorage.getItem('selected_mood') || null;
+
+function selectMood(mood) {
+    const moods = document.querySelectorAll('.mood-card');
+    moods.forEach(card => {
+        card.style.borderColor = 'var(--border-color)';
+        card.style.opacity = '1';
+    });
+
+    event.currentTarget.style.borderColor = 'var(--accent-green)';
+    event.currentTarget.style.boxShadow = '0 0 20px rgba(0, 255, 136, 0.3)';
+    
+    localStorage.setItem('selected_mood', mood);
+    createPlaylistFromMood(mood);
+}
+
+function createPlaylistFromMood(mood) {
+    showLoading('Generating your playlist...');
+    
+    fetch('/api/mood', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ mood: mood })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            showError(data.error);
+        } else {
+            // Store playlist and redirect to preview
+            localStorage.setItem('current_playlist', JSON.stringify(data));
+            window.location.href = '/dj';
+        }
+    })
+    .catch(err => {
+        showError('Failed to create playlist: ' + err.message);
+    });
+}
+
+function showLoading(text = 'Generating your playlist...') {
+    document.getElementById('loadingState').style.display = 'block';
+    document.getElementById('loadingText').textContent = text;
+    document.getElementById('errorState').style.display = 'none';
+}
+
+function showError(message) {
+    document.getElementById('loadingState').style.display = 'none';
+    document.getElementById('errorState').style.display = 'block';
+    document.getElementById('errorText').textContent = message;
+}
+
+function hideLoading() {
+    document.getElementById('loadingState').style.display = 'none';
+}
+
+// Initialize upload area
+document.getElementById('uploadArea').addEventListener('click', () => {
+    document.getElementById('imageInput').click();
+});
+
+document.getElementById('uploadArea').addEventListener('dragover', (e) => {
+    e.preventDefault();
+    document.getElementById('uploadArea').style.background = 'rgba(99, 102, 241, 0.2)';
+});
+
+document.getElementById('uploadArea').addEventListener('dragleave', () => {
+    document.getElementById('uploadArea').style.background = 'rgba(99, 102, 241, 0.05)';
+});
+
+document.getElementById('uploadArea').addEventListener('drop', (e) => {
+    e.preventDefault();
+    document.getElementById('uploadArea').style.background = 'rgba(99, 102, 241, 0.05)';
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+        document.getElementById('imageInput').files = files;
+        handleImageUpload();
+    }
+});
+
+document.getElementById('imageInput').addEventListener('change', handleImageUpload);
+
+async function handleImageUpload() {
+    const file = document.getElementById('imageInput').files[0];
+    if (!file) return;
+
+    // Show preview
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        document.getElementById('imagePreview').src = e.target.result;
+        document.getElementById('imagePreviewContainer').style.display = 'block';
+        analyzeLocation(file);
+    };
+    reader.readAsDataURL(file);
+}
+
+async function analyzeLocation(file) {
+    const formData = new FormData();
+    formData.append('image', file);
+
+    showLoading('Analyzing your surroundings...');
+
+    try {
+        const response = await fetch('/api/detect-location', {
+            method: 'POST',
+            body: formData
+        });
+
+        const data = await response.json();
+        hideLoading();
+
+        if (data.error) {
+            showError(data.error);
+        } else {
+            displayDetectionResult(data);
+            localStorage.setItem('detected_context', data.detected_context);
+            // Auto-create playlist with detected context
+            createPlaylistFromContext(data.detected_context, data.confidence);
+        }
+    } catch (err) {
+        showError('Failed to analyze image: ' + err.message);
+    }
+}
+
+function displayDetectionResult(data) {
+    const resultDiv = document.getElementById('detectionResult');
+    resultDiv.innerHTML = `
+        <div style="margin-top: 1.5rem; padding: 1.5rem; background: rgba(0, 255, 136, 0.1); border: 1px solid var(--accent-green); border-radius: 0.5rem;">
+            <h4 style="color: var(--accent-green); margin-bottom: 1rem; font-size: 1.1rem;">
+                ✓ Detected: <strong>${data.detected_context}</strong>
+            </h4>
+            <p style="color: var(--text-secondary); margin-bottom: 1rem;">
+                Confidence: ${(data.confidence * 100).toFixed(0)}%
+            </p>
+            <p style="color: var(--text-secondary); font-size: 0.9rem;">
+                ${data.description}
+            </p>
+        </div>
+    `;
+    resultDiv.style.display = 'block';
+}
+
+function createPlaylistFromContext(context, confidence) {
+    showLoading('Creating playlist for: ' + context);
+
+    fetch('/api/mood', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ 
+            mood: context,
+            detected_from_image: true,
+            confidence: confidence
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            showError(data.error);
+        } else {
+            localStorage.setItem('current_playlist', JSON.stringify(data));
+            window.location.href = '/dj';
+        }
+    })
+    .catch(err => showError('Failed to create playlist: ' + err.message));
+}
+</script>
+
+<style>
+    .mood-checkin {
+        animation: fadeIn 0.6s ease;
+    }
+
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+</style>
+{% endblock %}

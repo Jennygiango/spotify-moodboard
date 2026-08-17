@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mood Playlist Generator</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-card">
+            <h1>🎵 Mood Playlist Generator</h1>
+            <p class="subtitle">Discover music tailored to your mood</p>
+            
+            <div class="login-features">
+                <div class="feature">
+                    <span class="feature-icon">🎧</span>
+                    <p>Sign in with Spotify</p>
+                </div>
+                <div class="feature">
+                    <span class="feature-icon">🎯</span>
+                    <p>Get mood-based playlists</p>
+                </div>
+                <div class="feature">
+                    <span class="feature-icon">🎚️</span>
+                    <p>DJ mixer to customize tracks</p>
+                </div>
+            </div>
+            
+            <a href="/login" class="btn btn-primary">
+                <span>Login with Spotify</span>
+            </a>
+            
+            <p class="info-text">We only access playlists and music preferences</p>
+        </div>
+    </div>
+</body>
+</html>

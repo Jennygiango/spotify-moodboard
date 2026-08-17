@@ -1,0 +1,388 @@
+{% extends "base.html" %}
+{% block title %}DJ Mixer · MoodWave{% endblock %}
+{% block nav_dj %}is-active{% endblock %}
+
+{% block content %}
+<section class="dj-section">
+    <div class="dj-container">
+        <!-- Main Playlist Section -->
+        <div class="playlist-section">
+            <!-- Playlist Header -->
+            <div class="playlist-header">
+                <div class="playlist-info">
+                    <h2 id="playlistName">Loading...</h2>
+                    <p id="playlistContext">Generating your mix...</p>
+                </div>
+                <div class="playlist-actions">
+                    <button class="btn btn-secondary" onclick="changeContext()">
+                        🔄 Change Context
+                    </button>
+                    <button class="btn btn-primary" onclick="remixPlaylist()">
+                        ✨ Remix
+                    </button>
+                </div>
+            </div>
+
+            <!-- Playlist Preview (Top 10) -->
+            <div class="preview-section">
+                <h3 class="preview-title">👁️ Preview Top 10 Tracks</h3>
+                <div class="preview-tracks" id="previewTracks">
+                    <div class="loading" style="grid-column: 1/-1;"></div>
+                </div>
+            </div>
+
+            <!-- Full Track List -->
+            <div class="track-list" id="trackList">
+                <div style="padding: 2rem; text-align: center;">
+                    <div class="loading"></div>
+                    <p style="color: var(--text-secondary); margin-top: 1rem;">Loading tracks...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mixer Control Panel -->
+        <div class="mixer-panel">
+            <!-- Music Info -->
+            <div class="mixer-section">
+                <div class="mixer-title">📊 Now Playing</div>
+                <div id="nowPlaying" style="color: var(--text-secondary); font-size: 0.9rem;">
+                    <p>No track selected</p>
+                </div>
+            </div>
+
+            <!-- Volume & EQ -->
+            <div class="mixer-section">
+                <div class="mixer-title">🎚️ Volume</div>
+                <div class="control-group">
+                    <label class="control-label">Master Volume</label>
+                    <input type="range" id="volumeSlider" min="0" max="100" value="70" onchange="updateVolume()">
+                    <span id="volumeValue" style="color: var(--accent-green); font-size: 0.85rem; margin-top: 0.25rem;">70%</span>
+                </div>
+            </div>
+
+            <!-- Equalizer -->
+            <div class="mixer-section">
+                <div class="mixer-title">🎛️ Equalizer</div>
+                <div class="control-group">
+                    <label class="control-label">Bass</label>
+                    <input type="range" id="bassSlider" min="0" max="100" value="50" onchange="updateEQ('bass')">
+                </div>
+                <div class="control-group">
+                    <label class="control-label">Mids</label>
+                    <input type="range" id="midsSlider" min="0" max="100" value="50" onchange="updateEQ('mids')">
+                </div>
+                <div class="control-group">
+                    <label class="control-label">Treble</label>
+                    <input type="range" id="trebleSlider" min="0" max="100" value="50" onchange="updateEQ('treble')">
+                </div>
+            </div>
+
+            <!-- Playback Mode -->
+            <div class="mixer-section">
+                <div class="mixer-title">▶️ Playback</div>
+                <div class="toggle-buttons">
+                    <button class="toggle-btn active" onclick="setPlaybackMode('shuffle')">🔀 Shuffle</button>
+                    <button class="toggle-btn" onclick="setPlaybackMode('loop')">🔁 Loop</button>
+                </div>
+            </div>
+
+            <!-- Save Playlist -->
+            <div class="mixer-section">
+                <div class="mixer-title">💾 Save Playlist</div>
+                <button class="btn btn-secondary" onclick="savePlaylistUpdate()" style="width: 100%; margin-bottom: 0.75rem;">
+                    Replace Previous
+                </button>
+                <button class="btn btn-primary" onclick="savePlaylistNew()" style="width: 100%;">
+                    ✨ Save as New
+                </button>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="mixer-section">
+                <div class="mixer-title">⚡ Quick Actions</div>
+                <button class="btn btn-ghost" onclick="backToMood()" style="width: 100%;">
+                    ← Back to Check-In
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading State -->
+    <div id="loadingOverlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(10, 14, 39, 0.9); backdrop-filter: blur(5px); z-index: 1000; display: flex; align-items: center; justify-content: center;">
+        <div style="text-align: center;">
+            <div class="loading" style="width: 60px; height: 60px; border-width: 4px;"></div>
+            <p id="loadingText" style="color: var(--text-secondary); margin-top: 1.5rem; font-size: 1.1rem;">
+                Loading...
+            </p>
+        </div>
+    </div>
+
+    <!-- Success Message -->
+    <div id="successMessage" style="display: none; position: fixed; top: 2rem; right: 2rem; background: rgba(0, 255, 136, 0.1); border: 1px solid var(--accent-green); color: var(--accent-green); padding: 1rem 1.5rem; border-radius: 0.5rem; z-index: 1001; animation: slideIn 0.3s ease;">
+        <p id="successText">Success!</p>
+    </div>
+
+    <!-- Error Message -->
+    <div id="errorMessage" style="display: none; position: fixed; top: 2rem; right: 2rem; background: rgba(239, 68, 68, 0.1); border: 1px solid #ef4444; color: #fca5a5; padding: 1rem 1.5rem; border-radius: 0.5rem; z-index: 1001; animation: slideIn 0.3s ease;">
+        <p id="errorText">Error!</p>
+    </div>
+</section>
+
+<script src="{{ url_for('static', filename='js/dj.js') }}"></script>
+
+<script>
+let currentPlaylist = null;
+let currentContext = localStorage.getItem('selected_mood') || 'home';
+let selectedTrackId = null;
+
+async function initializeDJ() {
+    const playlistData = JSON.parse(localStorage.getItem('current_playlist'));
+    
+    if (!playlistData) {
+        window.location.href = '/mood';
+        return;
+    }
+
+    currentPlaylist = playlistData;
+    renderPlaylist();
+    renderPreview();
+    updatePlaylistInfo();
+}
+
+function renderPlaylist() {
+    const trackList = document.getElementById('trackList');
+    const tracks = currentPlaylist.tracks || [];
+
+    if (tracks.length === 0) {
+        trackList.innerHTML = '<p style="padding: 2rem; color: var(--text-secondary);">No tracks found</p>';
+        return;
+    }
+
+    trackList.innerHTML = tracks.map((track, index) => `
+        <div class="track-item" onclick="selectTrack('${track.id}', this)">
+            <div class="track-number">${index + 1}</div>
+            <div class="track-details">
+                <div class="track-name" title="${track.name}">${track.name}</div>
+                <div class="track-artist" title="${track.artists}">${track.artists}</div>
+            </div>
+            <div class="track-preview" onclick="previewTrack(event, '${track.uri}')">
+                🎵
+            </div>
+        </div>
+    `).join('');
+}
+
+function renderPreview() {
+    const previewTracks = document.getElementById('previewTracks');
+    const tracks = (currentPlaylist.tracks || []).slice(0, 10);
+
+    if (tracks.length === 0) {
+        previewTracks.innerHTML = '<p style="grid-column: 1/-1; color: var(--text-secondary);">No preview available</p>';
+        return;
+    }
+
+    previewTracks.innerHTML = tracks.map((track, index) => `
+        <div class="preview-track" onclick="selectTrack('${track.id}', this)">
+            <div class="preview-number">${index + 1}</div>
+            <div class="preview-track-name" title="${track.name}">${track.name}</div>
+            <div class="preview-track-artist" title="${track.artists}">${track.artists.split(',')[0]}</div>
+        </div>
+    `).join('');
+}
+
+function updatePlaylistInfo() {
+    document.getElementById('playlistName').textContent = currentPlaylist.playlist_name || 'Your Mix';
+    document.getElementById('playlistContext').textContent = `Context: ${currentContext} • ${currentPlaylist.tracks?.length || 0} tracks`;
+}
+
+function selectTrack(trackId, element) {
+    document.querySelectorAll('.track-item, .preview-track').forEach(el => {
+        el.style.background = '';
+    });
+    element.style.background = 'rgba(99, 102, 241, 0.2)';
+    selectedTrackId = trackId;
+
+    const track = currentPlaylist.tracks.find(t => t.id === trackId);
+    if (track) {
+        document.getElementById('nowPlaying').innerHTML = `
+            <p style="margin-bottom: 0.5rem;">
+                <strong>${track.name}</strong>
+            </p>
+            <p style="font-size: 0.85rem; color: var(--text-tertiary);">${track.artists}</p>
+        `;
+    }
+}
+
+function previewTrack(event, trackUri) {
+    event.stopPropagation();
+    // In a real app, this would play the preview using Spotify Web Playback SDK
+    showMessage('🎵 Opening preview in Spotify...', 'success');
+}
+
+function updateVolume() {
+    const volume = document.getElementById('volumeSlider').value;
+    document.getElementById('volumeValue').textContent = volume + '%';
+}
+
+function updateEQ(band) {
+    const value = document.getElementById(band + 'Slider').value;
+    console.log(`Updated ${band} EQ to ${value}`);
+}
+
+function setPlaybackMode(mode) {
+    document.querySelectorAll('.toggle-btn').forEach(btn => btn.classList.remove('active'));
+    event.target.classList.add('active');
+}
+
+async function remixPlaylist() {
+    showLoading('Remixing playlist with fresh songs...');
+
+    try {
+        const response = await fetch('/api/remix-playlist', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                playlist_id: currentPlaylist.playlist_id,
+                context: currentContext
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.error) {
+            showMessage(data.error, 'error');
+        } else {
+            currentPlaylist.tracks = data.tracks;
+            renderPlaylist();
+            renderPreview();
+            showMessage('✨ Playlist remixed with new songs!', 'success');
+        }
+    } catch (err) {
+        showMessage('Failed to remix: ' + err.message, 'error');
+    } finally {
+        hideLoading();
+    }
+}
+
+function changeContext() {
+    window.location.href = '/mood';
+}
+
+async function savePlaylistUpdate() {
+    showLoading('Saving to existing playlist...');
+
+    try {
+        const response = await fetch('/api/save-playlist', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                playlist_id: currentPlaylist.playlist_id,
+                tracks: currentPlaylist.tracks,
+                mode: 'update'
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.error) {
+            showMessage(data.error, 'error');
+        } else {
+            showMessage('✓ Playlist updated!', 'success');
+        }
+    } catch (err) {
+        showMessage('Failed to save: ' + err.message, 'error');
+    } finally {
+        hideLoading();
+    }
+}
+
+async function savePlaylistNew() {
+    showLoading('Creating new playlist...');
+
+    try {
+        const response = await fetch('/api/save-playlist', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                tracks: currentPlaylist.tracks,
+                context: currentContext,
+                mode: 'new'
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.error) {
+            showMessage(data.error, 'error');
+        } else {
+            currentPlaylist.playlist_id = data.playlist_id;
+            currentPlaylist.playlist_name = data.playlist_name;
+            updatePlaylistInfo();
+            showMessage('✨ New playlist created!', 'success');
+        }
+    } catch (err) {
+        showMessage('Failed to save: ' + err.message, 'error');
+    } finally {
+        hideLoading();
+    }
+}
+
+function backToMood() {
+    localStorage.removeItem('current_playlist');
+    window.location.href = '/mood';
+}
+
+function showLoading(text) {
+    const overlay = document.getElementById('loadingOverlay');
+    document.getElementById('loadingText').textContent = text;
+    overlay.style.display = 'flex';
+}
+
+function hideLoading() {
+    document.getElementById('loadingOverlay').style.display = 'none';
+}
+
+function showMessage(text, type) {
+    const messageDiv = type === 'error' ? 
+        document.getElementById('errorMessage') : 
+        document.getElementById('successMessage');
+    
+    const textEl = type === 'error' ? 
+        document.getElementById('errorText') : 
+        document.getElementById('successText');
+    
+    textEl.textContent = text;
+    messageDiv.style.display = 'block';
+
+    setTimeout(() => {
+        messageDiv.style.display = 'none';
+    }, 3000);
+}
+
+// Initialize on load
+window.addEventListener('DOMContentLoaded', initializeDJ);
+</script>
+
+<style>
+    @keyframes slideIn {
+        from {
+            transform: translateX(400px);
+            opacity: 0;
+        }
+        to {
+            transform: translateX(0);
+            opacity: 1;
+        }
+    }
+
+    @media (max-width: 1200px) {
+        .dj-container {
+            grid-template-columns: 1fr;
+        }
+
+        .mixer-panel {
+            order: -1;
+        }
+    }
+</style>
+{% endblock %}
